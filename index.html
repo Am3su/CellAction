@@ -2531,6 +2531,7 @@ var qrcode = function() {
 }));
 
 </script>
+<script>window.HSE_PLAYER_ONLY=true;</script>
 <script>
 {
 /* Quiz HSE CellAction — version autonome.
@@ -2541,6 +2542,7 @@ const PFX='cellaction-hse-';
 const QS=new URLSearchParams(location.search);
 const SRV=QS.get('srv'); // serveur de mise en relation de test (ex. localhost:9000)
 const EMBED=!!window.HSE_QUIZ; // fichier de l'animatrice (questions intégrées)
+const PLAYER_ONLY=!!window.HSE_PLAYER_ONLY&&!EMBED; // site public : participants uniquement
 const PUB_DEF='https://am3su.github.io/CellAction/';
 function pubBase(){if(!EMBED&&/^https?:/.test(location.protocol)){const u=new URL(location.href);u.search='';u.hash='';return u.toString()}return lsGet('hse.pub')||PUB_DEF}
 const TYPES={cloud:'Nuage de mots',single:'QCM · une seule bonne réponse',multi:'QCM · plusieurs bonnes réponses'};
@@ -2694,10 +2696,10 @@ function setCount(){const c=$('count');if(S.role==='host'){const {n}=cnt();c.tex
 function renderLanding(){app.innerHTML=`<div class="land"><div class="pic" role="img" aria-label="Bulles colorées, visuel CellAction"></div><div style="display:flex;flex-direction:column;gap:18px">
  <h1 style="font-size:clamp(40px,6vw,84px)">Quiz HSE</h1><p class="tag" style="margin:0;font-weight:700;font-size:clamp(17px,1.6vw,22px)">CellAction · Cell therapy Acceleration and Innovation</p>
  <form class="join" id="cf"><h2>Rejoindre une séance</h2><label for="cd" style="font-weight:700">Code affiché à l'écran</label><input id="cd" maxlength="80" autocomplete="off" autocapitalize="none" placeholder="ex. k7m2xq"><button class="pri">Continuer</button></form>
- <button class="gh" id="anim" style="align-self:flex-start">J'anime une séance</button></div></div>`;
+ ${PLAYER_ONLY?'':'<button class="gh" id="anim" style="align-self:flex-start">J\'anime une séance</button>'}</div></div>`;
  $('cf').onsubmit=e=>{e.preventDefault();let v=$('cd').value.trim();try{const u=new URL(v);v=u.searchParams.get('s')||v}catch(_){}v=v.toLowerCase().replace(/[^a-z0-9]/g,'');if(v.length<4)return toast('Code incomplet.');
   const u=new URL(location.href);u.search='';u.searchParams.set('s',v);if(SRV)u.searchParams.set('srv',SRV);location.href=u.toString()};
- $('anim').onclick=()=>{lsSet('hse.host','1');S.role='host';render()}}
+ if($('anim'))$('anim').onclick=()=>{lsSet('hse.host','1');S.role='host';render()}}
 
 /* -- vue animatrice -- */
 function renderHost(){const st=S.ses;let h='<div class="stage" id="stage">';
@@ -2913,23 +2915,23 @@ function makeXlsx(sheets){const enc=new TextEncoder();
   cen.push(new Uint8Array(e.buffer),nm);off+=30+nm.length+data.length}
  const cs=cen.reduce((a,b)=>a+b.length,0);const z=new DataView(new ArrayBuffer(22));z.setUint32(0,0x06054b50,true);z.setUint16(8,files.length,true);z.setUint16(10,files.length,true);z.setUint32(12,cs,true);z.setUint32(16,off,true);
  return new Blob([...parts,...cen,new Uint8Array(z.buffer)],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'})}
-function resultSheets(){const st=S.ses,Q=S.quiz,done=new Set(st.done||[]);const R=ranked(boardOf(false));const qcm=Q.filter(q=>q.type!=='cloud');
+function resultSheets(){const st=S.ses,Q=S.quiz,done=new Set(st.done||[]);const W=!!S.sim;const PL=allP(W);const R=ranked(boardOf(W));const qcm=Q.filter(q=>q.type!=='cloud');
  const good=q=>q.options.map((o,j)=>o.ok?j:-1).filter(j=>j>=0);
  const pctv=(a,b)=>b?{v:Math.round(1000*a/b)/1000,s:2}:'';
  const s1=[['Rang','Pseudo','Points','Bonnes réponses (QCM)','QCM répondus','Taux de réussite QCM','Questions répondues']];
- R.forEach((r,i)=>{const a=st.players[r.id].a||{};const rep=qcm.filter(q=>a[q.id]);const ok=rep.filter(q=>isRight(q,a[q.id])).length;s1.push([i+1,r.p,r.s,ok,rep.length,pctv(ok,rep.length),Q.filter(q=>a[q.id]).length])});
+ R.forEach((r,i)=>{const a=PL[r.id].a||{};const rep=qcm.filter(q=>a[q.id]);const ok=rep.filter(q=>isRight(q,a[q.id])).length;s1.push([i+1,r.p,r.s,ok,rep.length,pctv(ok,rep.length),Q.filter(q=>a[q.id]).length])});
  const s2=[['Pseudo','N°','Question','Type','Réponse donnée','Détail de la réponse','Bonne réponse','Résultat','Points','Temps de réponse (s)']];
- R.forEach(r=>{const a=st.players[r.id].a||{};Q.forEach((q,i)=>{const x=a[q.id];if(!x)return;const p=done.has(q.id)?pts(q,x):'';const t=x.ms!=null?Math.round(x.ms/100)/10:'';
+ R.forEach(r=>{const a=PL[r.id].a||{};Q.forEach((q,i)=>{const x=a[q.id];if(!x)return;const p=done.has(q.id)?pts(q,x):'';const t=x.ms!=null?Math.round(x.ms/100)/10:'';
   if(q.type==='cloud'){const ws=new Set((x.w||[]).map(norm));const m=(q.expected||[]).filter(e=>ws.has(norm(e)));
    s2.push([r.p,i+1,q.text,TYPES[q.type],(x.w||[]).join(', '),m.length?'Mots attendus trouvés : '+m.join(', '):'',(q.expected||[]).join(', '),m.length?plural(m.length,'mot attendu'):'Participation',p,t])}
   else{const c=x.c||[];s2.push([r.p,i+1,q.text,TYPES[q.type],c.map(L).join(', '),c.map(j=>L(j)+'. '+((q.options[j]||{}).t||'')).join(' ; '),good(q).map(L).join(', '),isRight(q,x)?'Correct':'Incorrect',p,t])}})});
  const s3=[['N°','Question','Type','Répondants','Bonnes réponses','Taux de réussite','Bonne réponse','Répartition des réponses']];
- Q.forEach((q,i)=>{const x=stats(q,false);
+ Q.forEach((q,i)=>{const x=stats(q,W);
   if(q.type==='cloud')s3.push([i+1,q.text,TYPES[q.type],x.n,'','',(q.expected||[]).join(', '),x.words.slice(0,15).map(w=>w.w+' ('+w.n+')').join(', ')]);
   else s3.push([i+1,q.text,TYPES[q.type],x.n,x.ok,pctv(x.ok,x.n),good(q).map(j=>L(j)+'. '+q.options[j].t).join(' ; '),q.options.map((o,j)=>L(j)+' : '+x.counts[j]).join('  ·  ')])});
- const now=new Date();const s4=[['Information','Valeur'],['Quiz','Quiz HSE CellAction'],['Date de l\'export',now.toLocaleDateString('fr-FR')+' '+now.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})],['Code de séance',st.code],['Participants',Object.keys(st.players).length],['Questions affichées avec réponse',done.size+' sur '+Q.length],['Note','Les points ne comptent que pour les questions dont la réponse a été affichée.']];
+ const now=new Date();const s4=[['Information','Valeur'],['Quiz','Quiz HSE CellAction'],['Date de l\'export',now.toLocaleDateString('fr-FR')+' '+now.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})],['Code de séance',st.code],['Participants',Object.keys(PL).length+(W&&Object.keys(S.bots).length?' (dont '+Object.keys(S.bots).length+' simulés, mode Simulation)':'')],['Questions affichées avec réponse',done.size+' sur '+Q.length],['Note','Les points ne comptent que pour les questions dont la réponse a été affichée.']];
  return [{name:'Classement',cols:[7,24,10,20,14,18,18],rows:s1},{name:'Réponses détaillées',cols:[20,5,50,26,22,50,24,18,9,14],rows:s2},{name:'Synthèse par question',cols:[5,55,26,12,15,15,45,55],rows:s3},{name:'Séance',cols:[34,60],rows:s4}]}
-function exportResults(){if(!S.ses)return;if(!Object.keys(S.ses.players).length)return toast('Aucun participant à enregistrer pour le moment.');
+function exportResults(){if(S.role!=='host'||!S.ses)return;if(!Object.keys(allP(!!S.sim)).length)return toast('Aucun participant à enregistrer pour le moment.');
  try{const b=makeXlsx(resultSheets());const d=new Date();const pad=n=>String(n).padStart(2,'0');const a=document.createElement('a');a.href=URL.createObjectURL(b);
   a.download=`Resultats-Quiz-HSE-${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}-${pad(d.getHours())}h${pad(d.getMinutes())}.xlsx`;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);S.exported=true;toast('Résultats enregistrés dans vos Téléchargements.')}
  catch(e){toast('Export impossible : '+((e&&e.message)||'erreur'))}}
@@ -2947,7 +2949,7 @@ addEventListener('beforeunload',e=>{if(S.role==='host'&&(S.dirty||S.ses&&S.ses.p
 /* ---------- démarrage ---------- */
 {const code=(QS.get('s')||'').toLowerCase().replace(/[^a-z0-9]/g,'');
  if(code){S.role='player';S.code=code;S.pid=lsGet('hse.pid')||'';if(!/^[a-z0-9]{6,40}$/.test(S.pid)){S.pid=rid(16);lsSet('hse.pid',S.pid)}S.me.p=lsGet('hse.pseudo')||'';render();if(S.me.p)pconnect()}
- else if(EMBED||lsGet('hse.host')==='1'){S.role='host';loadQuiz();try{const s=JSON.parse(lsGet('hse.session')||'null');if(s&&s.code&&s.players)S.ses=s}catch(e){}render();if(S.ses)hostPeer()}
+ else if(EMBED||(!PLAYER_ONLY&&lsGet('hse.host')==='1')){S.role='host';loadQuiz();try{const s=JSON.parse(lsGet('hse.session')||'null');if(s&&s.code&&s.players)S.ses=s}catch(e){}render();if(S.ses)hostPeer()}
  else{S.role='land';render()}}
 }
 
